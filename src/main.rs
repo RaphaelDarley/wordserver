@@ -1,12 +1,9 @@
 use std::{
-    cmp::{self, Reverse},
-    collections::BinaryHeap,
     convert::Infallible,
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
     },
-    time::Duration,
 };
 
 use axum::{
@@ -19,12 +16,11 @@ use axum::{
     routing::get,
 };
 use compact_str::CompactString;
-use dashmap::{DashMap, DashSet};
-use futures_util::{Stream, stream};
+use dashmap::DashMap;
+use futures_util::Stream;
 use serde::Serialize;
 use tokio::sync::{
-    RwLock, broadcast,
-    mpsc::{self, UnboundedReceiver},
+    mpsc::{self},
     watch,
 };
 use tokio_stream::{StreamExt as _, wrappers::WatchStream};
@@ -34,26 +30,6 @@ pub struct Entry {
     word: CompactString,
     count: u64,
 }
-
-// impl PartialEq for Entry {
-//     fn eq(&self, other: &Self) -> bool {
-//         matches!(self.cmp(other), cmp::Ordering::Equal)
-//     }
-// }
-
-// impl Eq for Entry {}
-
-// impl PartialOrd for Entry {
-//     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-//         Some(self.cmp(other))
-//     }
-// }
-
-// impl Ord for Entry {
-//     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-//         self.count.cmp(&other.count)
-//     }
-// }
 
 pub struct WordState {
     full_state: DashMap<CompactString, Arc<AtomicU64>>,
@@ -66,6 +42,7 @@ pub struct WordState {
 
 impl WordState {
     pub fn init() -> Arc<WordState> {
+        // this will be a bottleneck if there's a lot of traffica
         let (process_tx, process_rx) = mpsc::unbounded_channel();
         let (watch_tx, watch_rx) = watch::channel("[]".to_string());
         let state = Arc::new(WordState {
