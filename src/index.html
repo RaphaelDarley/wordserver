@@ -1,0 +1,164 @@
+<!doctype html>
+<html>
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body {
+      font-family: monospace;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      margin: 0;
+    }
+
+    input {
+      font-family: monospace;
+      padding: 6px;
+    }
+
+    @media (max-width: 480px) {
+      body {
+        padding: 16px;
+        align-items: flex-start;
+      }
+
+      body>div {
+        width: 100%;
+        max-width: 100%;
+        margin-top: 24px;
+      }
+
+      h2 {
+        font-size: 1.8rem;
+      }
+
+      h3 {
+        font-size: 1.2rem;
+      }
+
+      p,
+      input,
+      button,
+      pre {
+        font-size: 1rem;
+      }
+
+      input,
+      button {
+        padding: 10px 12px;
+      }
+
+      form {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      pre {
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+    }
+  </style>
+  <title>Words</title>
+
+  <style>
+    body {
+      font-family: monospace;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    input {
+      font-family: monospace;
+      padding: 6px;
+    }
+  </style>
+</head>
+
+<body>
+  <div>
+    <h2>Words</h2>
+
+    <p>Top word: <span id="top">-</span></p>
+    <p>Count: <span id="count">0</span></p>
+
+    <form id="form">
+      <input id="word" placeholder="type word" autocomplete="off" />
+      <button type="submit">send</button>
+      <p id="status"></p>
+    </form>
+
+    <h3>Top 10</h3>
+    <pre id="list"></pre>
+
+    <p>Try from your terminal:</p>
+    <pre>curl https://words.fncy.ca/w/banana</pre>
+  </div>
+
+  <script>
+    function render(list) {
+      if (!Array.isArray(list) || list.length === 0) return;
+
+      document.getElementById("top").textContent = list[0].word;
+      document.getElementById("count").textContent = list[0].count;
+
+      const text = list
+        .map((x, i) => `${i + 1}. ${x.word} (${x.count})`)
+        .join("\n");
+      document.getElementById("list").textContent = text;
+    }
+
+    async function send(word) {
+      const status = document.getElementById("status");
+      if (!word) {
+        status.textContent = "invalid word";
+        return;
+      }
+      status.textContent = "sending...";
+      try {
+        const response = await fetch("/w/" + encodeURIComponent(word));
+        if (!response.ok) {
+          if (response.status === 422) {
+            status.textContent = "invalid word";
+          } else if (response.status === 404) {
+            status.textContent = "invalid word";
+          } else {
+            status.textContent = "request failed";
+          }
+          return;
+        }
+
+        const data = await response.json();
+        status.textContent = `You've bumped ${data.word} to ${data.count}`;
+      } catch (error) {
+        status.textContent = "network error";
+      }
+    }
+
+    document
+      .getElementById("form")
+      .addEventListener("submit", async function (e) {
+        e.preventDefault();
+        const input = document.getElementById("word");
+        await send(input.value.trim());
+        input.value = "";
+      });
+
+    const es = new EventSource("/stream");
+
+    es.onmessage = (e) => {
+      const list = JSON.parse(e.data); // <-- list, not {top10: list}
+      render(list);
+    };
+  </script>
+</body>
+
+</html>
