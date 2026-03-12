@@ -42,7 +42,9 @@ pub struct WordState {
 
 impl WordState {
     pub fn init() -> Arc<WordState> {
-        // this will be a bottleneck if there's a lot of traffica
+        // this will be a bottleneck if there's a lot of traffic in the top 10. instead of a single bottle neck this state could be made
+        // concurrently accessible, then the handlers could directly update the watch, there might also be something to do around patching
+        // the json, if that is expensive
         let (process_tx, process_rx) = mpsc::unbounded_channel();
         let (watch_tx, watch_rx) = watch::channel("[]".to_string());
         let state = Arc::new(WordState {
@@ -130,16 +132,17 @@ pub async fn submission_handler(
     };
     // {"word":"w","count":4}
 
-    let cutoff = wstate.cuttoff.load(Ordering::Relaxed);
+    // let cutoff = wstate.cuttoff.load(Ordering::Relaxed);
 
     let out = Entry {
         word,
         count: new_count,
     };
 
-    if new_count >= cutoff {
-        wstate.process_tx.send(out.clone()).unwrap();
-    }
+    // if new_count >= cutoff {
+    // need to send regardless of cutoff when there are less than 10, easier to send all for now
+    wstate.process_tx.send(out.clone()).unwrap();
+    // }
 
     Json(out)
 }
